@@ -1,0 +1,52 @@
+name: AKS CI/CD Pipeline
+
+on:
+ # push:
+ #   branches: [ "main" ]
+  workflow_run:
+    workflows:
+      - Terraform Dev Infratructure
+    types:
+      - completed
+
+env:
+  ACR_NAME: myacr
+  IMAGE_NAME: webapp
+  AKS_CLUSTER: demo-aks
+  RESOURCE_GROUP: aks-rg
+
+jobs:
+  build-and-deploy:
+    if: ${{ github.event.workflow_run.onclusion == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v1
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    - name: Login to ACR
+      run: az acr login --name $ACR_NAME
+
+    - name: Build Docker Image
+      run: |
+        docker build -t $ACR_NAME.azurecr.io/$IMAGE_NAME:latest app/
+
+    - name: Push Docker Image
+      run: |
+        docker push $ACR_NAME.azurecr.io/$IMAGE_NAME:latest
+
+    - name: Set AKS Context
+      uses: azure/aks-set-context@v3
+      with:
+        resource-group: $RESOURCE_GROUP
+        cluster-name: $AKS_CLUSTER
+
+    - name: Deploy to AKS
+      run: |
+        kubectl apply -f k8s/
+        kubectl rollout status deployment/webapp

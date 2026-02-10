@@ -1,0 +1,46 @@
+name: Terraform-dev-Infrastructure
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    steps:
+      #Checkout Repo
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      #Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~>1.5.0"
+
+      #Set Azure SP Credentials as environment Variables
+      - name: Set Terraform Azure Environment Variables
+        run: |
+          echo "ARM_CLIENT_ID=${{ secrets.AZURE_CLIENT_ID }}" >> $GITHUB_ENV
+          echo "ARM_CLIENT_SECRET=${{ secrets.AZURE_CLIENT_SECRET }}" >> $GITHUB_ENV
+          echo "ARM_SUBSCRIPTION_ID=${{ secrets.AZURE_SUBSCRIPTION_ID }}" >> $GITHUB_ENV
+          echo "ARM_TENANT_ID=${{ secrets.AZURE_TENANT_ID }}" >> $GITHUB_ENV
+
+      #Terraform initialize
+      - name: Terraform Init
+        run: terraform init
+
+      #Terraform Validate
+      - name: Terraform Validate
+        run: terraform validate
+
+      #Terraform Plan
+      - name: Terraform Plan
+        run: terraform plan
+
+      #Terraform Apply
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main'
+        run: terraform apply
